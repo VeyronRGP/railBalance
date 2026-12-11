@@ -19,4 +19,14 @@ class AppRoutes {
 
   static const String dashboard = '/dashboard';
   static const String dashboardName = 'dashboard';
+
+  static const String tripDetailPattern = '/trips/:tripId';
+  static const String tripDetailName = 'trip-detail';
+  static String tripDetail(String tripId) => '/trips/$tripId';
+
+  static const String reportPattern =
+      '/trips/:tripId/carriages/:carriageNumber/report';
+  static const String reportName = 'report';
+  static String report(String tripId, int carriageNumber) =>
+      '/trips/$tripId/carriages/$carriageNumber/report';
 }

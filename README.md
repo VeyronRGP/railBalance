@@ -9,14 +9,14 @@ kepadatan dan merekomendasikan gerbong yang lebih lega.
 
 ## Status
 
-Project dikerjakan bertahap dalam 10 batch. Saat ini: **Batch 2 (UI/UX dan
-Authentication Interface)**.
+Project dikerjakan bertahap dalam 10 batch. Saat ini: **Batch 3 (Core
+Features Flutter)**.
 
 | Batch | Cakupan | Status |
 | --- | --- | --- |
 | 1 | Project foundation & Flutter setup | Selesai |
-| 2 | UI/UX dan authentication interface | Dalam pengerjaan |
-| 3 | Core features Flutter | Belum |
+| 2 | UI/UX dan authentication interface | Selesai |
+| 3 | Core features Flutter | Dalam pengerjaan |
 | 4 | Supabase database & backend | Belum |
 | 5 | Integrasi Flutter-Supabase (auth, CRUD, RLS, realtime) | Belum |
 | 6 | Algoritma estimasi, freshness, confidence, weighted average | Belum |
@@ -42,11 +42,25 @@ Authentication Interface)**.
 | `/login` | Masuk |
 | `/register` | Daftar akun penumpang |
 | `/forgot-password` | Lupa kata sandi |
-| `/dashboard` | Placeholder setelah masuk (dashboard dibuat di Batch 3) |
+| `/dashboard` | Dashboard: memilih perjalanan |
+| `/trips/:tripId` | Detail perjalanan: daftar gerbong dan laporan terakhir |
+| `/trips/:tripId/carriages/:carriageNumber/report` | Kirim atau perbarui laporan kepadatan |
 
-Autentikasi saat ini **simulasi**: `FakeAuthService` tidak menghubungi server
-dan selalu berhasil. Kontrak `AuthService` akan diimplementasikan dengan
-Supabase pada Batch 5.
+## Data simulasi
+
+- Autentikasi: `FakeAuthService` tidak menghubungi server dan selalu
+  berhasil. Kontrak `AuthService` akan diimplementasikan dengan Supabase pada
+  Batch 5.
+- Perjalanan dan laporan: disimpan di memori (`SimulationData`,
+  `ReportsNotifier`) dan hilang saat aplikasi ditutup.
+- Skenario demo pada perjalanan `KRL 1001` (Kota Baru → Stasiun Pusat, 8
+  gerbong): G1 Lengang, G2 Lengang, G3 Padat, G4 Sedang, G5 Sangat Padat,
+  G6 Sedang, G7 Lengang, G8 belum ada laporan.
+- Satu pengguna hanya memiliki satu laporan per gerbong per perjalanan.
+  Mengirim lagi memperbarui laporan tersebut.
+- Yang ditampilkan di daftar gerbong adalah **laporan terakhir**, bukan
+  estimasi gabungan. Estimasi (weighted average, freshness, confidence)
+  dikerjakan pada Batch 6.
 
 ## Struktur folder
 
@@ -59,23 +73,18 @@ lib/
     theme/                  Warna dan tema Material 3 Modern Blue
   core/
     constants/              Konstanta aplikasi
-    utils/                  Validator form
-    widgets/                Widget umum
+    utils/                  Validator form, format waktu
   features/
-    auth/
-      domain/               Kontrak AuthService dan AuthException
-      data/                 FakeAuthService (simulasi)
-      application/          Provider Riverpod
-      presentation/         Halaman masuk, daftar, lupa kata sandi
-    crowd/  history/  profile/  report/  trip/
-    home/                   Beranda dan placeholder dashboard
+    auth/                   domain, data (simulasi), application, presentation
+    crowd/                  Level dan laporan kepadatan, chip level
+    report/                 Provider laporan, halaman kirim/perbarui laporan
+    trip/                   Data simulasi, provider, dashboard, detail
+    home/                   Beranda (landing)
+    history/  profile/      (belum diisi)
   shared/
-    models/
-    widgets/                AppTextField, AppPrimaryButton
+    widgets/                AppTextField, AppPrimaryButton, NoticeBanner
 test/                       Unit test dan widget test
 ```
-
-Folder fitur yang belum berisi file akan diisi pada batch berikutnya.
 
 ## Menjalankan project
 
@@ -96,6 +105,7 @@ flutter test
 
 ## Keterbatasan saat ini
 
-- Belum ada backend; autentikasi masih simulasi.
-- Belum ada data laporan, estimasi, maupun rekomendasi.
-- Dashboard masih berupa placeholder.
+- Belum ada backend; autentikasi, perjalanan, dan laporan masih simulasi.
+- Belum ada estimasi gabungan, rekomendasi, riwayat, feedback, maupun
+  dashboard admin.
+- Belum ada penjagaan route: `/dashboard` dapat dibuka tanpa masuk.
