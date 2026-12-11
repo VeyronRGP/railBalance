@@ -11,4 +11,9 @@ class AppConstants {
   static const String prototypeNotice =
       'Versi prototype. Seluruh data adalah simulasi dan bukan data '
       'operasional real-time.';
+
+  static const String authSimulationNotice =
+      'Mode simulasi: autentikasi belum terhubung ke server.';
+  static const String genericErrorMessage =
+      'Terjadi kesalahan. Silakan coba lagi.';
 }
