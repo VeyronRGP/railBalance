@@ -1,7 +1,6 @@
 /// Tingkat kepadatan gerbong yang dilaporkan penumpang.
 ///
-/// [score] bersifat sementara (1 sampai 4). Pemakaiannya dalam perhitungan
-/// estimasi ditentukan pada batch algoritma.
+/// [score] sama dengan nilai kolom `level` di database (1 sampai 4).
 enum CrowdLevel {
   lengang(1, 'Lengang'),
   sedang(2, 'Sedang'),
@@ -12,4 +11,12 @@ enum CrowdLevel {
 
   final int score;
   final String label;
+
+  /// Level untuk [score], atau `null` jika tidak dikenal.
+  static CrowdLevel? fromScore(int? score) {
+    for (final level in CrowdLevel.values) {
+      if (level.score == score) return level;
+    }
+    return null;
+  }
 }

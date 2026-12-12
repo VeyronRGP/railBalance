@@ -50,18 +50,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     try {
-      await ref.read(authServiceProvider).signUp(
+      final outcome = await ref.read(authServiceProvider).signUp(
             fullName: _nameController.text.trim(),
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pendaftaran berhasil (simulasi). Silakan masuk.'),
-        ),
-      );
-      context.go(AppRoutes.login);
+
+      if (outcome == SignUpOutcome.signedIn) {
+        context.go(AppRoutes.dashboard);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pendaftaran berhasil. Periksa emailmu untuk konfirmasi, '
+              'lalu masuk.',
+            ),
+          ),
+        );
+        context.go(AppRoutes.login);
+      }
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);

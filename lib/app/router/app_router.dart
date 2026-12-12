@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
@@ -9,14 +10,38 @@ import '../../features/report/presentation/report_screen.dart';
 import '../../features/trip/presentation/dashboard_screen.dart';
 import '../../features/trip/presentation/trip_detail_screen.dart';
 import 'app_routes.dart';
+import 'auth_refresh_notifier.dart';
 import 'route_error_screen.dart';
 
 /// Provider GoRouter utama aplikasi.
 ///
-/// Route baru ditambahkan di daftar `routes` seiring batch berikutnya.
+/// Aturan sesi:
+/// - Halaman dashboard dan perjalanan hanya untuk pengguna yang sudah masuk.
+/// - Pengguna yang sudah masuk diarahkan dari beranda dan halaman
+///   masuk/daftar ke dashboard.
 final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authServiceProvider);
+  final refresh = AuthRefreshNotifier(auth.authStateChanges);
+
   final router = GoRouter(
     initialLocation: AppRoutes.home,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final loggedIn = auth.currentUser != null;
+      final path = state.uri.path;
+
+      final isProtected =
+          path == AppRoutes.dashboard || path.startsWith('/trips');
+      final isAuthPage = path == AppRoutes.login ||
+          path == AppRoutes.register ||
+          path == AppRoutes.forgotPassword;
+
+      if (!loggedIn && isProtected) return AppRoutes.login;
+      if (loggedIn && (isAuthPage || path == AppRoutes.home)) {
+        return AppRoutes.dashboard;
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: AppRoutes.home,
@@ -70,6 +95,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         RouteErrorScreen(location: state.uri.toString()),
   );
 
-  ref.onDispose(router.dispose);
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
   return router;
 });

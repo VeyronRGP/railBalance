@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
 
 /// Kerangka bersama untuk halaman masuk, daftar, dan lupa kata sandi.
 class AuthScaffold extends StatelessWidget {
@@ -84,14 +83,6 @@ class AuthScaffold extends StatelessWidget {
                     const SizedBox(height: 24),
                     footerWidget,
                   ],
-                  const SizedBox(height: 24),
-                  Text(
-                    AppConstants.authSimulationNotice,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
                 ],
               ),
             ),

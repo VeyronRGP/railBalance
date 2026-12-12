@@ -12,8 +12,11 @@ class AppConstants {
       'Versi prototype. Seluruh data adalah simulasi dan bukan data '
       'operasional real-time.';
 
-  static const String authSimulationNotice =
-      'Mode simulasi: autentikasi belum terhubung ke server.';
   static const String genericErrorMessage =
       'Terjadi kesalahan. Silakan coba lagi.';
+  static const String networkErrorMessage =
+      'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba '
+      'lagi.';
+  static const String sessionExpiredMessage =
+      'Sesi berakhir. Silakan masuk lagi.';
 }

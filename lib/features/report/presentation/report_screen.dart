@@ -3,13 +3,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/time_formatter.dart';
 import '../../../shared/widgets/app_primary_button.dart';
+import '../../../shared/widgets/error_state.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../crowd/domain/crowd_level.dart';
 import '../../crowd/presentation/crowd_level_style.dart';
 import '../../trip/application/trip_providers.dart';
+import '../../trip/domain/trip.dart';
 import '../application/report_providers.dart';
+import '../domain/report_repository.dart';
 
 /// Halaman mengirim atau memperbarui laporan kepadatan satu gerbong.
 class ReportScreen extends ConsumerStatefulWidget {
@@ -28,19 +32,13 @@ class ReportScreen extends ConsumerStatefulWidget {
 
 class _ReportScreenState extends ConsumerState<ReportScreen> {
   CrowdLevel? _selected;
+  bool _selectionInitialized = false;
   bool _showSelectionError = false;
+  bool _isSubmitting = false;
+  String? _submitError;
 
-  @override
-  void initState() {
-    super.initState();
-    final existing = ref.read(
-      myReportProvider((
-        tripId: widget.tripId,
-        carriageNumber: widget.carriageNumber,
-      )),
-    );
-    _selected = existing?.level;
-  }
+  ReportKey get _key =>
+      (tripId: widget.tripId, carriageNumber: widget.carriageNumber);
 
   void _select(CrowdLevel level) {
     setState(() {
@@ -49,53 +47,100 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit({required bool isUpdate}) async {
     final level = _selected;
     if (level == null) {
       setState(() => _showSelectionError = true);
       return;
     }
 
-    final updated = ref.read(reportsProvider.notifier).submit(
-          tripId: widget.tripId,
-          carriageNumber: widget.carriageNumber,
-          level: level,
-        );
+    setState(() {
+      _isSubmitting = true;
+      _submitError = null;
+    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          updated
-              ? 'Laporan diperbarui (simulasi).'
-              : 'Laporan terkirim (simulasi).',
+    try {
+      await ref.read(reportRepositoryProvider).submitReport(
+            tripId: widget.tripId,
+            carriageNumber: widget.carriageNumber,
+            level: level,
+          );
+      ref.invalidate(carriageSummariesProvider(widget.tripId));
+      ref.invalidate(myReportProvider(_key));
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isUpdate ? 'Laporan diperbarui.' : 'Laporan terkirim.',
+          ),
         ),
-      ),
-    );
-    context.pop();
+      );
+      context.pop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submitError = errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final trip = ref.watch(tripByIdProvider(widget.tripId));
-    final isValidTarget = trip != null &&
-        widget.carriageNumber >= 1 &&
-        widget.carriageNumber <= trip.carriageCount;
+    final tripAsync = ref.watch(tripByIdProvider(widget.tripId));
 
-    if (trip == null || !isValidTarget) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: Text('Gerbong tidak ditemukan')),
-      );
+    return tripAsync.when(
+      loading: _buildLoading,
+      error: (error, _) => _buildError(
+        errorMessage(error),
+        () => ref.invalidate(tripsProvider),
+      ),
+      data: (trip) {
+        final validTarget = trip != null &&
+            widget.carriageNumber >= 1 &&
+            widget.carriageNumber <= trip.carriageCount;
+        if (trip == null || !validTarget) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('Gerbong tidak ditemukan')),
+          );
+        }
+
+        return ref.watch(myReportProvider(_key)).when(
+              loading: _buildLoading,
+              error: (error, _) => _buildError(
+                errorMessage(error),
+                () => ref.invalidate(myReportProvider(_key)),
+              ),
+              data: (existing) => _buildForm(trip, existing),
+            );
+      },
+    );
+  }
+
+  Widget _buildLoading() {
+    return Scaffold(
+      appBar: AppBar(),
+      body: const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  Widget _buildError(String message, VoidCallback onRetry) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: ErrorState(message: message, onRetry: onRetry),
+    );
+  }
+
+  Widget _buildForm(Trip trip, MyReport? existing) {
+    if (!_selectionInitialized) {
+      _selected = existing?.level;
+      _selectionInitialized = true;
     }
 
-    final existing = ref.watch(
-      myReportProvider((
-        tripId: widget.tripId,
-        carriageNumber: widget.carriageNumber,
-      )),
-    );
     final now = ref.watch(clockProvider)();
     final textTheme = Theme.of(context).textTheme;
+    final submitError = _submitError;
 
     return Scaffold(
       appBar: AppBar(title: Text('Laporan Gerbong ${widget.carriageNumber}')),
@@ -126,9 +171,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   if (existing != null) ...[
                     NoticeBanner(
                       message: 'Kamu sudah melaporkan gerbong ini '
-                          '${TimeFormatter.relative(existing.reportedAt, now)}. '
+                          '${TimeFormatter.relative(existing.updatedAt, now)}. '
                           'Mengirim lagi akan memperbarui laporan tersebut.',
                       color: AppColors.primary,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (submitError != null) ...[
+                    NoticeBanner(
+                      message: submitError,
+                      icon: Icons.error_outline_rounded,
+                      color: AppColors.danger,
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -136,7 +189,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     _LevelOption(
                       level: level,
                       selected: _selected == level,
-                      onTap: () => _select(level),
+                      onTap: _isSubmitting ? () {} : () => _select(level),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -154,7 +207,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     label: existing == null
                         ? 'Kirim laporan'
                         : 'Perbarui laporan',
-                    onPressed: _submit,
+                    isLoading: _isSubmitting,
+                    onPressed: () => _submit(isUpdate: existing != null),
                   ),
                 ],
               ),

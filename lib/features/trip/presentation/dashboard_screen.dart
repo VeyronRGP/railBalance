@@ -5,7 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../shared/widgets/error_state.dart';
 import '../../../shared/widgets/notice_banner.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../auth/domain/auth_service.dart';
+import '../../profile/application/profile_providers.dart';
 import '../application/trip_providers.dart';
 import '../domain/trip.dart';
 
@@ -13,9 +18,26 @@ import '../domain/trip.dart';
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(authServiceProvider).signOut();
+      if (context.mounted) context.go(AppRoutes.home);
+    } on AuthException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trips = ref.watch(tripsProvider);
+    final tripsAsync = ref.watch(tripsProvider);
+    final greeting = ref.watch(profileProvider).when(
+          data: (profile) => 'Halo, ${profile?.fullName ?? 'Penumpang'}',
+          loading: () => 'Halo!',
+          error: (_, _) => 'Halo, Penumpang',
+        );
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -43,7 +65,7 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Halo, Penumpang (simulasi)',
+                              greeting,
                               style: textTheme.bodyMedium?.copyWith(
                                 color: AppColors.textSecondary,
                               ),
@@ -54,7 +76,7 @@ class DashboardScreen extends ConsumerWidget {
                       IconButton(
                         tooltip: 'Keluar',
                         icon: const Icon(Icons.logout_rounded),
-                        onPressed: () => context.go(AppRoutes.home),
+                        onPressed: () => _signOut(context, ref),
                       ),
                     ],
                   ),
@@ -69,10 +91,39 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  for (final trip in trips) ...[
-                    _TripCard(trip: trip),
-                    const SizedBox(height: 12),
-                  ],
+                  tripsAsync.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                    error: (error, _) => ErrorState(
+                      message: errorMessage(error),
+                      onRetry: () => ref.invalidate(tripsProvider),
+                    ),
+                    data: (trips) {
+                      if (trips.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Text(
+                            'Belum ada perjalanan tersedia.',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final trip in trips) ...[
+                            _TripCard(trip: trip),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

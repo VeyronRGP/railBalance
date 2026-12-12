@@ -149,8 +149,7 @@ class _SuccessPanel extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Jika email terdaftar, tautan atur ulang kata sandi '
-                      'akan dikirim. Ini masih simulasi, belum ada email '
-                      'yang benar-benar dikirim.',
+                      'akan dikirim ke kotak masuk emailmu.',
                       style: textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.4,
